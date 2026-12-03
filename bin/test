@@ -11,10 +11,10 @@ tarballs=(dist/pdo_duckdb-*-php*.tar.gz)
 for t in "${tarballs[@]}"; do
   php=$(sed -E 's/.*-php([0-9]+\.[0-9]+)\.tar\.gz/\1/' <<<"$t")
   echo "== $t (PHP $php)"
-  "$engine" run --rm --platform linux/amd64 -v "$PWD/dist:/dist:ro" docker.io/heroku/heroku:24 bash -euc '
-    php=$1; t=$2
-    ver=$(curl -fsSL https://lang-php.s3.us-east-1.amazonaws.com/dist-heroku-24-amd64-stable/packages.json \
-      | python3 -c "import json,sys; v=[p[\"version\"] for p in json.load(sys.stdin)[\"packages\"][\"heroku-sys/php\"] if p[\"version\"].startswith(\"$php.\")]; v.sort(key=lambda s:[int(x) for x in s.split(\".\")]); print(v[-1])")
+  ver=$(curl -fsSL https://lang-php.s3.us-east-1.amazonaws.com/dist-heroku-24-amd64-stable/packages.json \
+    | python3 -c "import json,sys; v=[p['version'] for p in json.load(sys.stdin)['packages']['heroku-sys/php'] if p['version'].startswith('$php.')]; v.sort(key=lambda s:[int(x) for x in s.split('.')]); print(v[-1])")
+  "$engine" run --rm --user root --platform linux/amd64 -v "$PWD/dist:/dist:ro" docker.io/heroku/heroku:24 bash -euc '
+    ver=$1; t=$2
     mkdir -p /app/.heroku/php
     curl -fsSL "https://lang-php.s3.us-east-1.amazonaws.com/dist-heroku-24-amd64-stable/php-$ver.tar.gz" | tar xz -C /app/.heroku/php
     tar xzf "/$t" -C /app/.heroku/php
@@ -26,5 +26,5 @@ for t in "${tarballs[@]}"; do
       \$x = \$db->query(\"select 6*7\")->fetchColumn();
       if ((int) \$x !== 42) { fwrite(STDERR, \"bad result\n\"); exit(1); }
       echo \"pdo_duckdb OK: DuckDB \$v\n\";"
-  ' _ "$php" "$t"
+  ' _ "$ver" "$t"
 done
