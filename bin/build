@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Repackage the upstream prebuilt pdo_duckdb binaries as Heroku PHP platform packages and write
+# heroku-24-amd64/packages.json. Nothing is compiled: upstream links DuckDB in statically.
+#
+#   bin/build            build tarballs into dist/ and rewrite packages.json
+#   bin/build --release  also create the GitHub release and upload the tarballs
+#
+# To add a PHP version, add it to PHP_API below (Heroku must ship that PHP for heroku-24 first).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+REPO=survos/heroku-php-extensions
+UPSTREAM=thomas-0816/pdo-duckdb-php
+VERSION=2.0.1.2                     # pdo-duckdb-php release (DuckDB 2.0.1)
+STACK=heroku-24-amd64
+HEROKU_STACK='^24.0.0'
+# "PHP minor:extension API directory" used by Heroku's PHP builds (php-config --extension-dir).
+PHP_API=(
+  8.5:no-debug-non-zts-20250925
+)
+
+TAG="pdo_duckdb-$VERSION"
+BASE_URL="https://github.com/$REPO/releases/download/$TAG"
+rm -rf dist && mkdir -p dist
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+
+entries=()
+for pair in "${PHP_API[@]}"; do
+  php=${pair%%:*} api=${pair#*:}
+  asset="php_pdo_duckdb-${VERSION}_php${php}-x86_64-linux-glibc.zip"
+  gh release download "$VERSION" -R "$UPSTREAM" -p "$asset" -D "$work" --clobber
+  rm -rf "$work/x" "$work/root" && unzip -q "$work/$asset" -d "$work/x"
+  mkdir -p "$work/root/lib/php/extensions/$api"
+  install -m 755 "$work/x/pdo_duckdb.so" "$work/root/lib/php/extensions/$api/pdo_duckdb.so"
+  tarball="pdo_duckdb-$VERSION-php$php.tar.gz"
+  COPYFILE_DISABLE=1 tar czf "dist/$tarball" --uid 0 --gid 0 --uname root --gname root -C "$work/root" lib
+  entries+=("$php|$BASE_URL/$tarball")
+  echo "built dist/$tarball"
+done
+
+python3 - "$STACK/packages.json" "$VERSION" "$HEROKU_STACK" "${entries[@]}" <<'EOF'
+import json, sys, datetime
+out, version, stack, *entries = sys.argv[1:]
+now = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d %H:%M:%S")
+pkgs = []
+for entry in entries:
+    php, url = entry.split("|", 1)
+    pkgs.append({
+        "name": "heroku-sys/ext-pdo_duckdb",
+        "type": "heroku-sys-php-extension",
+        "version": version,
+        "time": now,
+        "dist": {"type": "heroku-sys-tar", "url": url},
+        "require": {
+            "heroku-sys/heroku": stack,
+            "heroku-sys/php": f"{php}.*",
+            "heroku-sys/ext-pdo": "*",
+            "heroku/installer-plugin": "^1.6.0",
+        },
+        "replace": {"heroku-sys/ext-pdo_duckdb.native": "self.version"},
+        "conflict": {}, "provide": {}, "extra": {},
+    })
+# Same shape as Heroku's own repository: packages keyed by name, each a list of versions.
+with open(out, "w") as f:
+    json.dump({"packages": {"heroku-sys/ext-pdo_duckdb": pkgs}}, f, indent=2)
+    f.write("\n")
+print(f"wrote {out} ({len(pkgs)} package(s))")
+EOF
+
+if [[ "${1:-}" == --release ]]; then
+  gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 \
+    || gh release create "$TAG" -R "$REPO" --title "pdo_duckdb $VERSION" \
+         --notes "pdo-duckdb-php $VERSION (DuckDB built in) for Heroku $STACK, PHP $(printf "%s " "${PHP_API[@]%%:*}")."
+  gh release upload "$TAG" -R "$REPO" dist/*.tar.gz --clobber
+fi

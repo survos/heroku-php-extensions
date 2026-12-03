@@ -1,0 +1,28 @@
+{
+  "packages": {
+    "heroku-sys/ext-pdo_duckdb": [
+      {
+        "name": "heroku-sys/ext-pdo_duckdb",
+        "type": "heroku-sys-php-extension",
+        "version": "2.0.1.2",
+        "time": "2026-12-03 12:26:16",
+        "dist": {
+          "type": "heroku-sys-tar",
+          "url": "https://github.com/survos/heroku-php-extensions/releases/download/pdo_duckdb-2.0.1.2/pdo_duckdb-2.0.1.2-php8.5.tar.gz"
+        },
+        "require": {
+          "heroku-sys/heroku": "^24.0.0",
+          "heroku-sys/php": "8.5.*",
+          "heroku-sys/ext-pdo": "*",
+          "heroku/installer-plugin": "^1.6.0"
+        },
+        "replace": {
+          "heroku-sys/ext-pdo_duckdb.native": "self.version"
+        },
+        "conflict": {},
+        "provide": {},
+        "extra": {}
+      }
+    ]
+  }
+}
