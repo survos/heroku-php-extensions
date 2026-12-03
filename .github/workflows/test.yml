@@ -1,0 +1,20 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  heroku-24:
+    # Real x86-64 with AVX2: DuckDB needs it, and qemu emulation on Apple silicon lacks it.
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build tarballs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bin/build
+      - name: Load into Heroku's PHP on heroku-24
+        run: bin/test
