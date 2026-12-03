@@ -5,7 +5,7 @@
         "name": "heroku-sys/ext-pdo_duckdb",
         "type": "heroku-sys-php-extension",
         "version": "2.0.1.2",
-        "time": "2026-12-03 12:26:16",
+        "time": "2026-12-03 12:35:36",
         "dist": {
           "type": "heroku-sys-tar",
           "url": "https://github.com/survos/heroku-php-extensions/releases/download/pdo_duckdb-2.0.1.2/pdo_duckdb-2.0.1.2-php8.5.tar.gz"
