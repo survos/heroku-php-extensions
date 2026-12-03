@@ -33,7 +33,9 @@ for pair in "${PHP_API[@]}"; do
   mkdir -p "$work/root/lib/php/extensions/$api"
   install -m 755 "$work/x/pdo_duckdb.so" "$work/root/lib/php/extensions/$api/pdo_duckdb.so"
   tarball="pdo_duckdb-$VERSION-php$php.tar.gz"
-  COPYFILE_DISABLE=1 tar czf "dist/$tarball" --uid 0 --gid 0 --uname root --gname root -C "$work/root" lib
+  if tar --version 2>/dev/null | grep -q 'GNU tar'; then owner=(--owner=0 --group=0 --numeric-owner)
+  else owner=(--uid 0 --gid 0 --uname root --gname root); fi   # bsdtar (macOS)
+  COPYFILE_DISABLE=1 tar czf "dist/$tarball" "${owner[@]}" -C "$work/root" lib
   entries+=("$php|$BASE_URL/$tarball")
   echo "built dist/$tarball"
 done
